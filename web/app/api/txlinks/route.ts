@@ -26,9 +26,10 @@ export async function GET(req: Request) {
     const unknown = sigs.map((s) => s.signature).filter((s) => !known.has(s));
     if (unknown.length) {
       const txs = await conn.getParsedTransactions(unknown, { maxSupportedTransactionVersion: 0, commitment: "confirmed" });
-      // proposal PDAs for this basket, newest 60
-      txs.forEach((tx, i) => {
+      // Key by the transaction's own signature: the public RPC can return batch results out of order.
+      txs.forEach((tx) => {
         if (!tx) return;
+        const sig = tx.transaction.signatures[0];
         const logs = tx.meta?.logMessages ?? [];
         const kind = logs.some((l) => l.includes("Instruction: ProposeRebalance")) ? "propose"
           : logs.some((l) => l.includes("Instruction: ExecuteRebalance")) ? "execute"
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
         if (!kind) return;
         const keys = tx.transaction.message.accountKeys.map((k) => k.pubkey.toBase58());
         const prop = keys.find((k) => k !== basket.toBase58() && isProposalOf(k, basket));
-        if (prop) known.set(unknown[i], { kind, proposal: prop });
+        if (prop) known.set(sig, { kind, proposal: prop });
       });
     }
     const links: Links = {};
