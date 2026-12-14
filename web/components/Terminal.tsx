@@ -313,7 +313,7 @@ function MarketPanel({ asset, snap, onSelect, selected }: { asset?: SnapAsset; s
               <Stat label="72h vol (hourly σ)" value={`${asset.vol72hPct.toFixed(2)}%`} sub={asset.info.gtScore != null ? `GT score ${asset.info.gtScore.toFixed(0)}` : ""} />
             </div>
           </div>
-          <PremiumSpark symbol={asset.symbol} peer={asset.peerSymbol} />
+          <PremiumSpark symbol={asset.symbol} peer={asset.peerSymbol} live={asset.premiumVsPeersBps} liveAt={snap?.ts ?? 0} />
           <div className="mt-3">{asset.ohlcv.length ? <PriceChart data={asset.ohlcv} /> : <div className="flex h-[260px] items-center justify-center text-sm text-slate-500">No OHLCV for this pool right now.</div>}</div>
           <div className="mt-3 text-[11px] leading-relaxed text-slate-500">
             Sources: {asset.sources.join(" · ")} · quoted {new Date(asset.priceUpdatedAt).toLocaleTimeString()} (CoinGecko last update)
@@ -427,7 +427,7 @@ function BreakPanel({ busy, onBreak, demo }: { busy: string | null; onBreak: (m:
 }
 
 function LogTable({ proposals, basket, focusId, onFocus }: { proposals: ProposalView[]; basket: BasketView; focusId: number | null; onFocus: (id: number) => void }) {
-  const sigs = useTxSignatures(proposals);
+  const sigs = useTxSignatures(basket.owner, proposals);
   return (
     <div className="panel overflow-hidden">
       <div className="panel-h"><span>On-chain log</span><span className="num normal-case tracking-normal text-slate-400">{basket.proposalCount} proposals · {basket.executedCount} executed · {basket.rejectedCount} rejected</span></div>
@@ -440,8 +440,8 @@ function LogTable({ proposals, basket, focusId, onFocus }: { proposals: Proposal
             {proposals.map((p) => (
               <motion.tr key={p.address} onClick={() => onFocus(p.id)} className={`cursor-pointer hover:bg-white/[0.03] ${focusId === p.id ? "bg-white/[0.05]" : ""}`} initial={{ opacity: 0, backgroundColor: "rgba(52,211,153,0.12)" }} animate={{ opacity: 1, backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }}>
                 <td className="num px-4 py-2 text-slate-400">{p.id}</td>
-                <td className="num px-4 py-2 text-slate-400">{new Date(p.createdAt * 1000).toLocaleTimeString()}</td>
-                <td className="px-4 py-2"><StatusBadge p={p} />{p.status === "rejected" && <span className="ml-2 text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</td>
+                <td className="num whitespace-nowrap px-4 py-2 text-slate-400">{new Date(p.createdAt * 1000).toLocaleTimeString()}</td>
+                <td className="whitespace-nowrap px-4 py-2"><StatusBadge p={p} />{p.status === "rejected" && <span className="ml-2 text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</td>
                 <td className="px-4 py-2 text-xs text-slate-300">{p.legs.map((l) => `${l.side === "sell" ? "−" : "+"}${l.symbol}`).join(" ")}</td>
                 <td className="num px-4 py-2 text-right text-slate-300">{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "–"}</td>
                 <td className="num px-4 py-2 text-right text-slate-400">{p.navUsd > 0 ? fmtPct(p.maxDriftBps) : "–"}</td>
@@ -493,36 +493,20 @@ function LimitsPanel({ basket, busy, onSave, onPause }: { basket: BasketView; bu
 
 const SLIP_TIP = "Estimated slippage = price impact (2 × trade ÷ pool liquidity) + volatility buffer (0.1 × 72h hourly σ) + 5 bps fee. Pool liquidity and candles come from the CoinGecko on-chain API.";
 
-/** Finds the propose and execute transaction for each proposal (cached; one RPC call per proposal, rate-limited). */
-function useTxSignatures(proposals: ProposalView[]) {
-  const { connection } = useConnection();
+/** Propose / execute transaction for each proposal, from the cached server route (no per-row RPC calls). */
+function useTxSignatures(owner: string, proposals: ProposalView[]) {
   const [sigs, setSigs] = useState<Record<string, { propose?: string; execute?: string }>>({});
-  const done = useRef<Set<string>>(new Set());
+  const count = proposals.length;
+  const statuses = proposals.map((p) => p.status).join(",");
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      for (const p of proposals.slice(0, 15)) {
-        const final = p.status !== "pending";
-        const key = `${p.address}:${p.status}`;
-        if (done.current.has(key)) continue;
-        try {
-          const list = await connection.getSignaturesForAddress(new PublicKey(p.address), { limit: 5 });
-          const ok = list.filter((x) => !x.err).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
-          if (cancelled) return;
-          if (ok.length) {
-            setSigs((s) => ({ ...s, [p.address]: { propose: ok[0].signature, execute: p.status === "executed" && ok.length > 1 ? ok[ok.length - 1].signature : undefined } }));
-            if (final) done.current.add(key);
-          }
-        } catch { /* retry next poll */ }
-        await new Promise((r) => setTimeout(r, 150));
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [proposals, connection]);
+    let off = false;
+    fetch(`/api/txlinks?owner=${owner}`).then((r) => r.json()).then((j) => { if (!off && j.links) setSigs(j.links); }).catch(() => {});
+    return () => { off = true; };
+  }, [owner, count, statuses]);
   return sigs;
 }
 
-function PremiumSpark({ symbol, peer }: { symbol: string; peer: string }) {
+function PremiumSpark({ symbol, peer, live, liveAt }: { symbol: string; peer: string; live: number; liveAt: number }) {
   const [series, setSeries] = useState<{ t: number; bps: number }[] | null>(null);
   useEffect(() => {
     let off = false;
@@ -533,18 +517,20 @@ function PremiumSpark({ symbol, peer }: { symbol: string; peer: string }) {
   const W = 560, H = 44;
   if (!series) return <div className="skeleton mt-4 h-[60px] w-full" />;
   if (series.length < 2) return <div className="mt-4 text-[11px] text-slate-500">Premium history unavailable right now.</div>;
-  const vals = series.map((x) => x.bps);
+  // History is hourly (cached); the last point is the live snapshot premium, the same value the on-chain E7 check uses.
+  const pts = liveAt > (series[series.length - 1]?.t ?? 0) ? [...series, { t: liveAt, bps: live }] : series;
+  const vals = pts.map((x) => x.bps);
   const lo = Math.min(-20, ...vals), hi = Math.max(20, ...vals);
   const y = (v: number) => H - 4 - ((v - lo) / (hi - lo)) * (H - 8);
-  const x = (i: number) => (i / (series.length - 1)) * W;
-  const d = series.map((pt, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pt.bps).toFixed(1)}`).join(" ");
-  const last = vals[vals.length - 1];
+  const x = (i: number) => (i / (pts.length - 1)) * W;
+  const d = pts.map((pt, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pt.bps).toFixed(1)}`).join(" ");
+  const last = live;
   const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
   return (
     <div className="mt-4 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2">
       <div className="flex justify-between text-[10px] uppercase tracking-wider text-slate-500">
         <span>Premium vs {peer}, last 72h (hourly)</span>
-        <span className="num normal-case tracking-normal">now {last > 0 ? "+" : ""}{last} bps · avg {avg > 0 ? "+" : ""}{avg} bps · range {Math.min(...vals)}…{Math.max(...vals)}</span>
+        <span className="num normal-case tracking-normal" title="'now' is the live snapshot premium used by the on-chain check; history is hourly">now {last > 0 ? "+" : ""}{last} bps · avg {avg > 0 ? "+" : ""}{avg} bps · range {Math.min(...vals)}…{Math.max(...vals)}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-[44px] w-full" preserveAspectRatio="none">
         <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
