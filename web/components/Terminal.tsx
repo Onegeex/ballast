@@ -1,13 +1,13 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAnchorWallet, useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { AlertTriangle, Bot, Check, ExternalLink, Loader2, Pause, Play, ShieldAlert, Sparkles, X, Zap } from "lucide-react";
-import { fetchBasket, fetchProposals, type BasketView, type ProposalView, PROGRAM_ID } from "@/lib/chain";
+import { fetchBasket, fetchProposals, type BasketView, type ProposalView, PROGRAM_ID, DEMO_OWNER } from "@/lib/chain";
 import { planFor } from "@/lib/plan";
 import { createDemoBasket, dismissProposal, executeProposal, setPaused, updateLimits } from "@/lib/actions";
 import { proposalChecks, fmtUsd, fmtPct, explorer } from "@/lib/checks";
@@ -48,11 +48,15 @@ export default function Terminal() {
     try {
       const v = new URLSearchParams(window.location.search).get("view");
       if (v) setViewKey(new PublicKey(v));
+      else if (DEMO_OWNER) setViewKey(new PublicKey(DEMO_OWNER));
     } catch { /* ignore bad keys */ }
   }, []);
   const ownerKey = wallet?.publicKey ?? viewKey;
   const readOnly = !wallet && !!viewKey;
   const lock = busy ?? (readOnly ? "read-only" : null);
+  const isDemo = readOnly && viewKey?.toBase58() === DEMO_OWNER;
+  const [focusId, setFocusId] = useState<number | null>(null);
+  const scrolled = useRef(false);
 
   useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { fetch("/api/agent/info").then((r) => r.json()).then((j) => setAgent(j.agent ?? null)).catch(() => {}); }, []);
@@ -76,9 +80,16 @@ export default function Terminal() {
   }, [ownerKey?.toBase58(), connection]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadChain(); const t = setInterval(loadChain, 10_000); return () => clearInterval(t); }, [loadChain]);
 
+  useEffect(() => {
+    if (scrolled.current || !basket || typeof window === "undefined" || !window.location.hash) return;
+    scrolled.current = true;
+    setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "center" }), 400);
+  }, [basket]);
   const plan = useMemo(() => (basket && snap ? planFor(basket, snap) : null), [basket, snap]);
   const latest = proposals[0];
   const pending = proposals.find((p) => p.status === "pending");
+  const executed = proposals.find((p) => p.status === "executed");
+  const shown = (focusId != null ? proposals.find((p) => p.id === focusId) : undefined) ?? pending ?? executed ?? latest;
   const assetOf = (sym: string) => snap?.assets.find((a) => a.symbol === sym);
 
   async function run<T>(label: string, f: () => Promise<T>, ok?: (r: T) => Toast) {
@@ -89,12 +100,13 @@ export default function Terminal() {
   }
 
   async function askAgent(mode: "normal" | "oversized" | "stale" | "not_allowed") {
-    if (!wallet) return;
+    if (!ownerKey) return;
     await run(mode === "normal" ? "Asking agent" : "Simulating bad agent", async () => {
-      const r = await fetch("/api/agent/propose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: wallet.publicKey.toBase58(), mode }) });
+      const r = await fetch("/api/agent/propose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: ownerKey.toBase58(), mode }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "agent failed");
       setLastAgent({ note: j.note, mode });
+      if (j.proposalId != null) setFocusId(j.proposalId);
       return j;
     }, (j: { signature: string | null; note: string }) => j.signature
       ? { kind: "info", text: "Proposal recorded on-chain.", href: explorer(j.signature) }
@@ -132,7 +144,7 @@ export default function Terminal() {
 
       {readOnly && basket && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-sm text-sky-200">
-          <span>Read-only view of a live devnet basket (owner <span className="num">{short(viewKey!.toBase58())}</span>). Connect a wallet to create your own and try every button.</span>
+          <span>{isDemo ? <>You&apos;re viewing the <b>live demo basket</b> on devnet. <b>Try to break it</b> works right here, no wallet needed. Connect a devnet wallet to create your own basket and approve trades.</> : <>Read-only view of a live devnet basket (owner <span className="num">{short(viewKey!.toBase58())}</span>). Connect a wallet to create your own.</>}</span>
           <WalletMultiButton />
         </div>
       )}
@@ -162,17 +174,17 @@ export default function Terminal() {
             </div>
             <div className="flex flex-col gap-4">
               <ProposalPanel
-                p={pending ?? latest} basket={basket} now={now} busy={lock} lastAgent={lastAgent}
+                p={shown} basket={basket} now={now} busy={lock} lastAgent={lastAgent} readOnly={readOnly}
                 planPreview={plan}
                 onAsk={() => askAgent("normal")}
                 onExecute={(p) => wallet && run("Executing", () => executeProposal(connection, wallet, p), (sig) => ({ kind: "ok", text: "Rebalance executed on devnet.", href: explorer(sig) }))}
                 onDismiss={(p) => wallet && run("Dismissing", () => dismissProposal(connection, wallet, p))}
               />
-              <BreakPanel busy={lock} onBreak={askAgent} />
+              <BreakPanel busy={busy ?? (readOnly && !isDemo ? "read-only" : null)} onBreak={askAgent} demo={isDemo} />
             </div>
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_400px]">
-            <LogTable proposals={proposals} basket={basket} />
+            <LogTable proposals={proposals} basket={basket} focusId={shown?.id ?? null} onFocus={setFocusId} />
             <LimitsPanel basket={basket} busy={lock}
               onSave={(l) => wallet && run("Saving limits", () => updateLimits(connection, wallet, l), (sig) => ({ kind: "ok", text: "Limits saved on-chain.", href: explorer(sig) }))}
               onPause={(v) => wallet && run(v ? "Pausing" : "Resuming", () => setPaused(connection, wallet, v), (sig) => ({ kind: "ok", text: v ? "Kill switch ON: every proposal will be rejected." : "Resumed.", href: explorer(sig) }))}
@@ -301,7 +313,8 @@ function MarketPanel({ asset, snap, onSelect, selected }: { asset?: SnapAsset; s
               <Stat label="72h vol (hourly σ)" value={`${asset.vol72hPct.toFixed(2)}%`} sub={asset.info.gtScore != null ? `GT score ${asset.info.gtScore.toFixed(0)}` : ""} />
             </div>
           </div>
-          <div className="mt-4">{asset.ohlcv.length ? <PriceChart data={asset.ohlcv} /> : <div className="flex h-[260px] items-center justify-center text-sm text-slate-500">No OHLCV for this pool right now.</div>}</div>
+          <PremiumSpark symbol={asset.symbol} peer={asset.peerSymbol} />
+          <div className="mt-3">{asset.ohlcv.length ? <PriceChart data={asset.ohlcv} /> : <div className="flex h-[260px] items-center justify-center text-sm text-slate-500">No OHLCV for this pool right now.</div>}</div>
           <div className="mt-3 text-[11px] leading-relaxed text-slate-500">
             Sources: {asset.sources.join(" · ")} · quoted {new Date(asset.priceUpdatedAt).toLocaleTimeString()} (CoinGecko last update)
           </div>
@@ -315,13 +328,13 @@ function Stat({ label, value, sub, tone = "text-slate-200" }: { label: string; v
   return <div><div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div><div className={`text-sm ${tone}`}>{value}</div>{sub && <div className="text-[10px] text-slate-500">{sub}</div>}</div>;
 }
 
-function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, onExecute, onDismiss }: {
-  p?: ProposalView; basket: BasketView; now: number; busy: string | null; lastAgent: { note: string; mode: string } | null;
+function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, onExecute, onDismiss, readOnly }: {
+  p?: ProposalView; basket: BasketView; now: number; busy: string | null; lastAgent: { note: string; mode: string } | null; readOnly: boolean;
   planPreview: ReturnType<typeof planFor> | null; onAsk: () => void; onExecute: (p: ProposalView) => void; onDismiss: (p: ProposalView) => void;
 }) {
   const checks = p ? proposalChecks(p, basket) : [];
-  const age = p ? now - p.snapshotTs : 0;
-  const expiresIn = p ? basket.limits.maxSnapshotAgeSecs - age : 0;
+  const ageAtProposal = p ? p.createdAt - p.snapshotTs : 0;
+  const expiresIn = p ? basket.limits.maxSnapshotAgeSecs - (now - p.snapshotTs) : 0;
   return (
     <div className="panel">
       <div className="panel-h"><span className="flex items-center gap-2"><Bot className="h-3.5 w-3.5" /> Agent proposal</span>
@@ -345,14 +358,14 @@ function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, on
               {p.legs.map((l, i) => (
                 <div key={i} className="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-2 text-sm">
                   <span className="flex items-center gap-2"><span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${l.side === "sell" ? "bg-rose-500/15 text-rose-300" : "bg-emerald-500/15 text-emerald-300"}`}>{l.side.toUpperCase()}</span>{l.symbol}</span>
-                  <span className="num text-right text-xs text-slate-300">{(Number(l.amount) / 1e6).toFixed(4)} @ {fmtUsd(l.priceUsd)}<br /><span className="text-slate-500">{fmtUsd(l.notionalUsd)} · slip {l.estSlippageBps} bps</span></span>
+                  <span className="num text-right text-xs text-slate-300">{(Number(l.amount) / 1e6).toFixed(4)} @ {fmtUsd(l.priceUsd)}<br /><span className="text-slate-500" title={SLIP_TIP}>{fmtUsd(l.notionalUsd)} · <span className="cursor-help underline decoration-dotted underline-offset-2">slip {l.estSlippageBps} bps</span></span></span>
                 </div>
               ))}
             </div>
             <div className="num mt-3 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">NAV</div>{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "not computed"}</div>
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">turnover</div>{fmtPct(p.turnoverBps, 2)}</div>
-              <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">quote age</div><span className={age > basket.limits.maxSnapshotAgeSecs ? "text-rose-300" : ""}>{age}s</span></div>
+              <div className="rounded-lg bg-white/[0.03] py-2" title="Age of the CoinGecko quote when the agent made this proposal"><div className="text-slate-500">quote age at proposal</div><span className={ageAtProposal > basket.limits.maxSnapshotAgeSecs ? "text-rose-300" : ""}>{ageAtProposal}s</span></div>
             </div>
             <div className="mt-3 space-y-1">
               {checks.map((c) => (
@@ -365,7 +378,7 @@ function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, on
               ))}
             </div>
             <div className="mt-2 text-[10px] text-slate-500 num">snapshot sha256 {p.snapshotHash.slice(0, 20)}… · <a className="underline" href={explorer(p.address, "address")} target="_blank" rel="noreferrer">proposal account</a></div>
-            {p.status === "pending" && (
+            {p.status === "pending" && !readOnly && (
               <div className="mt-4 flex gap-2">
                 <button className="btn-primary flex-1" disabled={!!busy || expiresIn <= 0 || basket.paused} onClick={() => onExecute(p)}>
                   {busy === "Executing" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />} Approve & execute
@@ -373,9 +386,10 @@ function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, on
                 <button className="btn-ghost" disabled={!!busy} onClick={() => onDismiss(p)}>Dismiss</button>
               </div>
             )}
-            {p.status === "pending" && <div className="mt-2 text-[11px] text-slate-500">{expiresIn > 0 ? <>Quote valid for <span className="num">{expiresIn}s</span>. The program re-checks staleness at execution.</> : "Quote is now stale: the program would refuse to execute. Ask for a fresh proposal."}</div>}
+            {p.status === "pending" && !readOnly && <div className="mt-2 text-[11px] text-slate-500">{expiresIn > 0 ? <>Quote valid for <span className="num">{expiresIn}s</span>. The program re-checks staleness at execution.</> : "Quote is now stale: the program would refuse to execute. Ask for a fresh proposal."}</div>}
           </>
         )}
+        {readOnly && <div className="mt-4 text-[11px] text-slate-500">Normal proposals need the basket owner to approve them, so this button is for your own basket. Connect a wallet to try it.</div>}
         <button className="btn-ghost mt-4 w-full" disabled={!!busy} onClick={onAsk}>
           {busy === "Asking agent" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />} Ask agent for a proposal
         </button>
@@ -390,7 +404,7 @@ function StatusBadge({ p }: { p: ProposalView }) {
   return <span className={m}>{p.status === "rejected" ? `REJECTED ${REJECT_CODES[p.rejectCode]?.code ?? ""}` : p.status.toUpperCase()}</span>;
 }
 
-function BreakPanel({ busy, onBreak }: { busy: string | null; onBreak: (m: "oversized" | "stale" | "not_allowed") => void }) {
+function BreakPanel({ busy, onBreak, demo }: { busy: string | null; onBreak: (m: "oversized" | "stale" | "not_allowed") => void; demo: boolean }) {
   const items = [
     { mode: "oversized" as const, title: "Oversized trade", sub: "Agent tries to put 60% of NAV into one stock → E3" },
     { mode: "stale" as const, title: "Stale price", sub: "Agent claims its quote is 1 hour old → E1" },
@@ -400,7 +414,7 @@ function BreakPanel({ busy, onBreak }: { busy: string | null; onBreak: (m: "over
     <div className="panel" id="break">
       <div className="panel-h"><span className="flex items-center gap-2"><ShieldAlert className="h-3.5 w-3.5 text-rose-300" /> Try to break it</span></div>
       <div className="space-y-2 p-4">
-        <p className="text-xs text-slate-500">Each button makes the agent submit a bad proposal to the real program on devnet. Watch it get rejected and logged.</p>
+        <p className="text-xs text-slate-500">Each button makes the agent submit a bad proposal to the real program on devnet. Watch it get rejected and logged.{demo && " This runs against the demo basket: no wallet needed."}</p>
         {items.map((it) => (
           <button key={it.mode} className="btn-danger w-full justify-between text-left" disabled={!!busy} onClick={() => onBreak(it.mode)}>
             <span><span className="block">{it.title}</span><span className="block text-[11px] font-normal text-rose-300/70">{it.sub}</span></span>
@@ -412,25 +426,29 @@ function BreakPanel({ busy, onBreak }: { busy: string | null; onBreak: (m: "over
   );
 }
 
-function LogTable({ proposals, basket }: { proposals: ProposalView[]; basket: BasketView }) {
+function LogTable({ proposals, basket, focusId, onFocus }: { proposals: ProposalView[]; basket: BasketView; focusId: number | null; onFocus: (id: number) => void }) {
+  const sigs = useTxSignatures(proposals);
   return (
     <div className="panel overflow-hidden">
       <div className="panel-h"><span>On-chain log</span><span className="num normal-case tracking-normal text-slate-400">{basket.proposalCount} proposals · {basket.executedCount} executed · {basket.rejectedCount} rejected</span></div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-            <tr><th className="px-4 py-2">#</th><th className="px-4 py-2">Time</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Legs</th><th className="px-4 py-2 text-right">NAV</th><th className="px-4 py-2 text-right">Drift</th><th className="px-4 py-2">Account</th></tr>
+            <tr><th className="px-4 py-2">#</th><th className="px-4 py-2">Time</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Legs</th><th className="px-4 py-2 text-right">NAV</th><th className="px-4 py-2 text-right">Drift</th><th className="px-4 py-2">Transaction</th></tr>
           </thead>
           <tbody className="divide-y divide-white/5">
             {proposals.map((p) => (
-              <motion.tr key={p.address} initial={{ opacity: 0, backgroundColor: "rgba(52,211,153,0.12)" }} animate={{ opacity: 1, backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }}>
+              <motion.tr key={p.address} onClick={() => onFocus(p.id)} className={`cursor-pointer hover:bg-white/[0.03] ${focusId === p.id ? "bg-white/[0.05]" : ""}`} initial={{ opacity: 0, backgroundColor: "rgba(52,211,153,0.12)" }} animate={{ opacity: 1, backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }}>
                 <td className="num px-4 py-2 text-slate-400">{p.id}</td>
                 <td className="num px-4 py-2 text-slate-400">{new Date(p.createdAt * 1000).toLocaleTimeString()}</td>
                 <td className="px-4 py-2"><StatusBadge p={p} />{p.status === "rejected" && <span className="ml-2 text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</td>
                 <td className="px-4 py-2 text-xs text-slate-300">{p.legs.map((l) => `${l.side === "sell" ? "−" : "+"}${l.symbol}`).join(" ")}</td>
                 <td className="num px-4 py-2 text-right text-slate-300">{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "–"}</td>
-                <td className="num px-4 py-2 text-right text-slate-400">{fmtPct(p.maxDriftBps)}</td>
-                <td className="px-4 py-2"><a className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white" href={explorer(p.address, "address")} target="_blank" rel="noreferrer">explorer <ExternalLink className="h-3 w-3" /></a></td>
+                <td className="num px-4 py-2 text-right text-slate-400">{p.navUsd > 0 ? fmtPct(p.maxDriftBps) : "–"}</td>
+                <td className="px-4 py-2 text-xs" onClick={(e) => e.stopPropagation()}>
+                  {sigs[p.address]?.propose ? <a className="inline-flex items-center gap-1 text-slate-400 hover:text-white" href={explorer(sigs[p.address].propose!)} target="_blank" rel="noreferrer">{p.status === "rejected" ? "rejection" : "proposal"} <ExternalLink className="h-3 w-3" /></a> : <span className="text-slate-600">…</span>}
+                  {sigs[p.address]?.execute && <a className="ml-3 inline-flex items-center gap-1 text-emerald-300/80 hover:text-emerald-200" href={explorer(sigs[p.address].execute!)} target="_blank" rel="noreferrer">execution <ExternalLink className="h-3 w-3" /></a>}
+                </td>
               </motion.tr>
             ))}
             {proposals.length === 0 && <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-slate-500">Nothing yet. Ask the agent, or try to break it.</td></tr>}
@@ -469,6 +487,69 @@ function LimitsPanel({ basket, busy, onSave, onPause }: { basket: BasketView; bu
           {basket.paused ? <><Play className="h-4 w-4" /> Resume agent</> : <><Pause className="h-4 w-4" /> PAUSE (kill switch)</>}
         </button>
       </div>
+    </div>
+  );
+}
+
+const SLIP_TIP = "Estimated slippage = price impact (2 × trade ÷ pool liquidity) + volatility buffer (0.1 × 72h hourly σ) + 5 bps fee. Pool liquidity and candles come from the CoinGecko on-chain API.";
+
+/** Finds the propose and execute transaction for each proposal (cached; one RPC call per proposal, rate-limited). */
+function useTxSignatures(proposals: ProposalView[]) {
+  const { connection } = useConnection();
+  const [sigs, setSigs] = useState<Record<string, { propose?: string; execute?: string }>>({});
+  const done = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      for (const p of proposals.slice(0, 15)) {
+        const final = p.status !== "pending";
+        const key = `${p.address}:${p.status}`;
+        if (done.current.has(key)) continue;
+        try {
+          const list = await connection.getSignaturesForAddress(new PublicKey(p.address), { limit: 5 });
+          const ok = list.filter((x) => !x.err).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+          if (cancelled) return;
+          if (ok.length) {
+            setSigs((s) => ({ ...s, [p.address]: { propose: ok[0].signature, execute: p.status === "executed" && ok.length > 1 ? ok[ok.length - 1].signature : undefined } }));
+            if (final) done.current.add(key);
+          }
+        } catch { /* retry next poll */ }
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [proposals, connection]);
+  return sigs;
+}
+
+function PremiumSpark({ symbol, peer }: { symbol: string; peer: string }) {
+  const [series, setSeries] = useState<{ t: number; bps: number }[] | null>(null);
+  useEffect(() => {
+    let off = false;
+    setSeries(null);
+    fetch(`/api/premium?symbol=${symbol}`).then((r) => r.json()).then((j) => !off && setSeries(j.series ?? [])).catch(() => !off && setSeries([]));
+    return () => { off = true; };
+  }, [symbol]);
+  const W = 560, H = 44;
+  if (!series) return <div className="skeleton mt-4 h-[60px] w-full" />;
+  if (series.length < 2) return <div className="mt-4 text-[11px] text-slate-500">Premium history unavailable right now.</div>;
+  const vals = series.map((x) => x.bps);
+  const lo = Math.min(-20, ...vals), hi = Math.max(20, ...vals);
+  const y = (v: number) => H - 4 - ((v - lo) / (hi - lo)) * (H - 8);
+  const x = (i: number) => (i / (series.length - 1)) * W;
+  const d = series.map((pt, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(pt.bps).toFixed(1)}`).join(" ");
+  const last = vals[vals.length - 1];
+  const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  return (
+    <div className="mt-4 rounded-lg border border-white/5 bg-white/[0.02] px-3 py-2">
+      <div className="flex justify-between text-[10px] uppercase tracking-wider text-slate-500">
+        <span>Premium vs {peer}, last 72h (hourly)</span>
+        <span className="num normal-case tracking-normal">now {last > 0 ? "+" : ""}{last} bps · avg {avg > 0 ? "+" : ""}{avg} bps · range {Math.min(...vals)}…{Math.max(...vals)}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-[44px] w-full" preserveAspectRatio="none">
+        <line x1="0" x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,0.12)" strokeDasharray="3 3" />
+        <path d={d} fill="none" stroke="#fbbf24" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      </svg>
     </div>
   );
 }

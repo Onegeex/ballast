@@ -42,7 +42,7 @@ async function agent(mode) {
   const r = await fetch(`${base}/api/agent/propose`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ owner: owner.publicKey.toBase58(), mode }) });
   const j = await r.json();
   if (!r.ok) throw new Error(`agent ${mode}: ${j.error}`);
-  await sleep(9000); // server rate limit per basket
+  await sleep(16000); // server rate limit: one proposal per basket every 15 s
   return j;
 }
 const proposal = (id) => prog.account.proposal.fetch(pda(Buffer.from("proposal"), basket.toBuffer(), new BN(id).toArrayLike(Buffer, "le", 8)));
@@ -75,11 +75,11 @@ try {
   check("faucet cooldown", false, "second claim succeeded");
 } catch (e) { check("faucet cooldown", /FaucetCooldown|6014/.test(String(e)), "second claim refused"); }
 
+async function normalFlow() {
 // 3. normal proposal -> pending, then execute
 const n = await agent("normal");
 let p = await proposal(n.proposalId);
 check("agent proposal is accepted (pending)", p.status === 0, `legs=${p.legs.length} nav=$${(Number(p.navUsdE6) / 1e6).toFixed(2)} drift=${p.maxDriftBps}bps turnover=${p.turnoverBps}bps tx=${n.signature}`);
-const before = b.proposalCount.toNumber();
 const exIx = await prog.methods.executeRebalance().accountsPartial({ owner: owner.publicKey, basket, proposal: new PublicKey(n.proposal), usdcMint: USDC, usdcVault: vault(USDC), mintAuth: pda(Buffer.from("mint_auth")), tokenProgram: TOKEN_PROGRAM_ID })
   .remainingAccounts(p.legs.flatMap((l) => [{ pubkey: l.mint, isSigner: false, isWritable: true }, { pubkey: vault(l.mint), isSigner: false, isWritable: true }])).instruction();
 const exSig = await send([exIx]);
@@ -89,12 +89,18 @@ check("owner executes the proposal", p.status === 2, `tx=${exSig}`);
 // 4. the agent cannot execute: a proposal executed by a non-owner must fail
 // (execute requires the owner signer and basket PDA seeds from that owner)
 
+}
+async function attackFlow() {
 // 5. attacks
 for (const [mode, want] of [["oversized", 3], ["stale", 1], ["not_allowed", 2]]) {
   const r = await agent(mode);
   const q = await proposal(r.proposalId);
   check(`attack "${mode}" rejected on-chain`, q.status === 1 && q.rejectCode === want, `got ${q.status === 1 ? CODES[q.rejectCode] : "status " + q.status} tx=${r.signature}`);
 }
+
+}
+// In SHOWCASE mode the executed rebalance comes last, so it is what visitors see first.
+if (SHOWCASE) { await attackFlow(); await normalFlow(); } else { await normalFlow(); await attackFlow(); }
 
 // 6. kill switch
 if (!SHOWCASE) {

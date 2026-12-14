@@ -176,3 +176,23 @@ export function snapshotHash(s: Snapshot): Buffer {
   });
   return createHash("sha256").update(canonical).digest();
 }
+
+interface MarketChart { prices: [number, number][] }
+
+/** Hourly premium (bps) of an xStock over the other issuer's token for the same stock, last 3 days. */
+export async function premiumHistory(symbol: string): Promise<{ t: number; bps: number }[]> {
+  const a = ASSETS.find((x) => x.symbol === symbol);
+  if (!a) throw new CoinGeckoError(`unknown symbol ${symbol}`);
+  const [x, peer] = await Promise.all([
+    cg<MarketChart>(`/coins/${a.cgId}/market_chart?vs_currency=usd&days=3`, 30 * 60_000),
+    cg<MarketChart>(`/coins/${a.peerCgId}/market_chart?vs_currency=usd&days=3`, 30 * 60_000),
+  ]);
+  const hour = (ms: number) => Math.round(ms / 3_600_000);
+  const peerByHour = new Map(peer.prices.map(([t, p]) => [hour(t), p]));
+  const out: { t: number; bps: number }[] = [];
+  for (const [t, p] of x.prices) {
+    const q = peerByHour.get(hour(t));
+    if (q && q > 0 && p > 0) out.push({ t: Math.floor(t / 1000), bps: Math.round(((p - q) / q) * 10_000) });
+  }
+  return out;
+}

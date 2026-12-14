@@ -12,6 +12,8 @@ export const PROGRAM_ID = new PublicKey(deployment.programId);
 export const USDC_MINT = deployment.usdcMint ? new PublicKey(deployment.usdcMint) : PublicKey.default;
 export const MOCK_MINTS: Record<string, string> = deployment.mints as Record<string, string>;
 export const AGENT_PUBKEY = process.env.NEXT_PUBLIC_AGENT_PUBKEY || "";
+/** Owner of the public demo basket shown to visitors without a wallet. */
+export const DEMO_OWNER: string = (deployment as { demoOwner?: string }).demoOwner ?? "";
 
 /** symbol -> devnet mock mint */
 export function mockMint(symbol: string): PublicKey {

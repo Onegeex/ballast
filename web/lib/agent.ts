@@ -10,6 +10,10 @@ import { ASSETS } from "./assets";
 
 export type Mode = "normal" | "oversized" | "stale" | "not_allowed";
 
+export const COOLDOWN_SECS = 15;
+export const MAX_PROPOSALS_PER_BASKET = 500;
+export class RateLimitError extends Error {}
+
 function agentKeypair(): Keypair {
   const sk = process.env.AGENT_SECRET_KEY;
   if (!sk) throw new Error("AGENT_SECRET_KEY is not set");
@@ -45,6 +49,22 @@ export async function propose(owner: PublicKey, mode: Mode): Promise<ProposeResu
   const kp = agentKeypair();
   if (basket.agent !== kp.publicKey.toBase58()) throw new Error("This basket's agent is not the Ballast agent.");
 
+  // Stateless limits (they hold across serverless instances because they read the chain):
+  // one proposal per basket every 15 s, at most MAX_PROPOSALS per basket, and a SOL floor for the agent.
+  if (basket.proposalCount >= MAX_PROPOSALS_PER_BASKET) throw new RateLimitError(`This basket has reached the demo limit of ${MAX_PROPOSALS_PER_BASKET} proposals.`);
+  if (basket.proposalCount > 0) {
+    const lastAddr = proposalPda(basketPda(owner), basket.proposalCount - 1);
+    const lastInfo = await conn.getAccountInfo(lastAddr);
+    if (lastInfo) {
+      // Proposal layout: 8 disc + 32 basket + 8 id + 32 hash + 8 snapshot_ts + 8 created_at
+      const createdAt = Number(lastInfo.data.readBigInt64LE(8 + 32 + 8 + 32 + 8));
+      const wait = createdAt + COOLDOWN_SECS - Math.floor(Date.now() / 1000);
+      if (wait > 0) throw new RateLimitError(`One proposal every ${COOLDOWN_SECS}s per basket. Try again in ${wait}s.`);
+    }
+  }
+  const kpBalance = await conn.getBalance(kp.publicKey);
+  if (kpBalance < 0.1e9) throw new RateLimitError("The demo agent is out of devnet SOL. Please try again later.");
+
   const snap = await buildSnapshot(); // throws when prices are missing: no snapshot, no proposal
   const hash = snapshotHash(snap);
   const plan = planFor(basket, snap);
@@ -79,9 +99,12 @@ export async function propose(owner: PublicKey, mode: Mode): Promise<ProposeResu
     snapshotTs = snap.ts - 3600;
     note = "Simulated misbehaving agent: submits real prices but claims they are from one hour ago.";
   } else if (mode === "not_allowed") {
-    const base = plan.legs.length ? plan.legs[0] : fallbackLeg(plan, byMint)[0];
     // USDC is never a basket target, so trading it as an asset must be refused.
-    legs = [{ ...base, mint: USDC_MINT.toBase58(), symbol: "USDC" }];
+    // Priced honestly at $1: sell 5% of NAV worth of USDC.
+    const usd = Math.max(1, plan.navUsd * 0.05);
+    const price = toPriceE6(1);
+    const amount = BigInt(Math.floor(usd * UNIT));
+    legs = [{ symbol: "USDC", mint: USDC_MINT.toBase58(), side: "sell", amount, priceUsdE6: price, notionalUsd: notionalUsd(amount, price), estSlippageBps: 0, slippageParts: { impactBps: 0, volBufferBps: 0, feeBps: 0 } }];
     note = "Simulated misbehaving agent: tries to trade a token that is not in your basket.";
   }
 
