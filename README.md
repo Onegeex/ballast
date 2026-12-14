@@ -1,6 +1,6 @@
 # Ballast: the AI rebalancer that can't break your rules
 
-**Live:** https://ballast-terminal-seven.vercel.app · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
+**Live:** https://ballast-terminal-seven.vercel.app · **Video:** _link added at submission_ · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
 
 Long Tail Hackathon (CoinGecko API × Superteam) · Trading & Financial Markets track
 
@@ -67,6 +67,8 @@ Prices are cached 60s, pool/OHLCV data 10 min and token info 60 min to stay with
 
 `withdraw` has `has_one = owner`; the agent has no instruction that moves funds out.
 
+**Agent endpoint limits.** `/api/agent/propose` can only make the agent *propose* (it can never move funds), but each proposal costs the agent devnet rent, so it is rate limited: one proposal per basket every 15 s and at most 500 per basket (both read from the chain, so they hold across serverless instances), 12 per IP per 10 minutes, and the agent stops below 0.1 SOL.
+
 ## Slippage model (shown in the UI)
 ```
 impact    = 2 × trade / pool liquidity      (constant-product pool, quote reserve ≈ liquidity / 2)
@@ -76,7 +78,7 @@ estSlippage = impact + volBuffer + fee      (no liquidity → 9999 bps → never
 ```
 
 ## Try it as a judge
-**No wallet?** Open the [live demo basket](https://ballast-terminal-seven.vercel.app/terminal?view=6uRCvY2VQ97tjBDjAsUiYFuqhVinSLF618gyUbKtPcky) (read-only): a real devnet basket with one executed rebalance and three attacks rejected on-chain.
+**No wallet?** Just open the terminal: it starts on the [live demo basket](https://ballast-terminal-seven.vercel.app/terminal?view=54NY1wdkY8H3WiGyVmWd7j65dStkZDpAeNXyuqUkBoXa) (read-only): a real devnet basket with three attacks rejected on-chain and one executed rebalance. The **Try to break it** buttons work there without a wallet; every log row links to its transaction.
 
 With a wallet:
 1. Open https://ballast-terminal-seven.vercel.app → **Launch terminal**
