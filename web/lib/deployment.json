@@ -1,6 +1,13 @@
 {
   "cluster": "devnet",
   "programId": "8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx",
-  "usdcMint": "",
-  "mints": {}
+  "usdcMint": "59JkT6JZgYvY1yANWthU6DZTSXc3vjCzf7y8rp64xyaS",
+  "mints": {
+    "NVDAx": "EHhgDgrYLywub7WD262bArUt3EbLB2AAJeHEin2waj4b",
+    "TSLAx": "8AHxdvCadG5QNNhdy7wDsYqJ7amihX9oenmCxpVYetxQ",
+    "SPYx": "CCcy5fz5ydmgTyVcrJbYWsouWpsjQsq6Jsjw3QjZnWwx",
+    "QQQx": "6W8KpGwJShiiMrcHrd5QF7iwGVqYpGSjKF9Yz7Dp7LcE",
+    "GOOGLx": "GdNtxhXjeRCaXwnkLAp1mPoHRtZVgu74RaRDFvAwPNnc",
+    "CRCLx": "4XdufFzdgcBACMVZFnYgDuTbovmnFgKsx39XY8jn3iPG"
+  }
 }

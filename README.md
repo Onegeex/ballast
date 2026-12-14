@@ -1,6 +1,6 @@
 # Ballast: the AI rebalancer that can't break your rules
 
-**Live:** {{LIVE_URL}} · **Video:** {{VIDEO_URL}} · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
+**Live:** https://ballast-terminal.vercel.app · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
 
 Long Tail Hackathon (CoinGecko API × Superteam) · Trading & Financial Markets track
 
@@ -76,7 +76,7 @@ estSlippage = impact + volBuffer + fee      (no liquidity → 9999 bps → never
 ```
 
 ## Try it as a judge
-1. Open {{LIVE_URL}} → **Launch terminal**
+1. Open https://ballast-terminal.vercel.app → **Launch terminal**
 2. Set Phantom (or Solflare) to **Devnet** and connect
 3. Get a little devnet SOL from [faucet.solana.com](https://faucet.solana.com) for fees
 4. Click **Get demo funds & create basket** (one approval: mints mock xStocks + mock USDC to you, creates your basket, deposits). The basket starts lopsided on purpose.
@@ -89,16 +89,50 @@ Tokenized stocks don't exist on devnet. Ballast uses devnet mock SPL mints that 
 
 ## Run it locally
 ```bash
-git clone {{REPO_URL}} && cd ballast
+git clone https://github.com/Onegeex/ballast && cd ballast
 cd programs/ballast && cargo test            # 12 guardrail tests
 cd ../../web && npm ci && npm test           # engine tests
 cp .env.example .env.local                   # add COINGECKO_API_KEY and AGENT_SECRET_KEY
 npm run dev                                  # http://localhost:3000
 ```
-Deploy your own program: `cargo build-sbf --manifest-path programs/ballast/Cargo.toml && solana program deploy target/deploy/ballast.so`, then `node scripts/seed.mjs <payer.json> <programId>` to create the mock mints.
+Deploy your own program: `cargo build-sbf --manifest-path programs/ballast/Cargo.toml && solana program deploy target/deploy/ballast.so`, then `node scripts/seed.mjs <payer.json> <programId>` to create the mock mints. On networks where the CLI upload stalls, `node scripts/write-buffer.mjs` uploads the buffer at a paced rate over RPC, then `solana program deploy --buffer <buffer>` finishes the deploy.
 
 ## Tests
-{{TESTS}}
+**Program guardrails** (`cd programs/ballast && cargo test`), one test per rejection code:
+```
+test tests::happy_path ... ok
+test tests::e1_stale ... ok
+test tests::e2_not_allowed ... ok
+test tests::e3_too_big ... ok
+test tests::e4_slippage ... ok
+test tests::e5_turnover ... ok
+test tests::e6_no_drift ... ok
+test tests::e7_premium ... ok
+test tests::e8_paused ... ok
+test tests::e9_price_mismatch_fails_closed ... ok
+test tests::e9_missing_quote_fails_closed ... ok
+test result: ok. 12 passed; 0 failed
+```
+
+**Rebalance engine** (`cd web && npm test`): balanced → no trade; drifted → sells overweight, buys underweight, every leg under the per-trade cap and slippage limit; dangerous token (honeypot flag or premium) → never bought, reason listed; zero liquidity → fails closed; slippage formula.
+```
+✓ lib/engine.test.ts (5 tests)
+Tests  5 passed (5)
+```
+
+**End to end on devnet** (`node web/scripts/e2e.mjs <payer.json> <baseUrl>`): a fresh wallet, live CoinGecko data, the deployed program and the real agent route. Every line is a devnet transaction:
+```
+PASS  basket created and funded
+PASS  faucet cooldown                       second claim refused
+PASS  agent proposal is accepted (pending)  legs=6 nav=$9413.36 drift=2498bps turnover=4002bps
+PASS  owner executes the proposal           tx 24BxRRk3S4GF…
+PASS  attack "oversized" rejected on-chain  E3 TRADE_TOO_BIG
+PASS  attack "stale" rejected on-chain      E1 STALE
+PASS  attack "not_allowed" rejected on-chain E2 NOT_ALLOWED
+PASS  kill switch rejects everything        E8 PAUSED
+8/8 checks passed
+```
+Execution: [24BxRRk3…](https://explorer.solana.com/tx/24BxRRk3S4GFcTpgK7v4FEVWiGNmcSRKnB8PPGHAv8gHBaZYTGbreKbDvvE1Fbf4FAK2tFRRPg2dqButqPj7YCRL?cluster=devnet) · E3 rejection: [SVMuNVut…](https://explorer.solana.com/tx/SVMuNVutaRBj6gTnzwGZDfYjyEmu4rWD6pgJe8aAsBzSMymvZBUBc41QLVq9XZQcy6A6itsmhSxT2o6QhNVPdmj?cluster=devnet) · E1 rejection: [J3k28Maf…](https://explorer.solana.com/tx/J3k28MafhbA7UCoVpKZvvPYVuzoBBBoNns5XbdoPe15tsp5KCexAAX3e7b9xoUUWLTxKaB6KChxX4EBcLGuRCDc?cluster=devnet) · E2 rejection: [5fJ7WnGD…](https://explorer.solana.com/tx/5fJ7WnGDmPnrTJYxDpJLUSoUxQcYbLjpTDPqQCD7kgCna49piNPgnPAorBD15M73tZ9mzGsgZtHzKoyyDNZtiubo?cluster=devnet)
 
 ## Repo layout
 ```
@@ -108,6 +142,7 @@ web/lib/coingecko.ts          CoinGecko client + snapshot + sha256
 web/lib/agent.ts              agent: snapshot → plan → propose_rebalance
 web/lib/actions.ts            owner transactions (create basket, execute, limits, pause)
 web/components/Terminal.tsx   the terminal UI
+web/scripts/e2e.mjs           end-to-end devnet test
 scripts/seed.mjs              devnet mock mints
 ```
 

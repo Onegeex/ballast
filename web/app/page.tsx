@@ -18,7 +18,7 @@ export default function Home() {
           <span className="inline-block h-3 w-3 rounded-sm bg-emerald-400" /> Ballast
         </div>
         <div className="flex items-center gap-3 text-sm">
-          <a className="text-slate-400 hover:text-slate-200" href="https://github.com/" target="_blank" rel="noreferrer" id="gh-link">GitHub</a>
+          <a className="text-slate-400 hover:text-slate-200" href="https://github.com/Onegeex/ballast" target="_blank" rel="noreferrer">GitHub</a>
           <Link href="/terminal" className="btn-primary">Launch terminal</Link>
         </div>
       </nav>

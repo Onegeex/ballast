@@ -36,7 +36,8 @@
           "name": "usdc_mint"
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -45,7 +46,7 @@
           "type": {
             "vec": {
               "defined": {
-                "name": "ballast::Target"
+                "name": "Target"
               }
             }
           }
@@ -54,7 +55,7 @@
           "name": "limits",
           "type": {
             "defined": {
-              "name": "ballast::Limits"
+              "name": "Limits"
             }
           }
         },
@@ -96,10 +97,12 @@
           "writable": true
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": []
@@ -131,7 +134,7 @@
           "name": "limits",
           "type": {
             "defined": {
-              "name": "ballast::Limits"
+              "name": "Limits"
             }
           }
         }
@@ -165,7 +168,7 @@
           "type": {
             "vec": {
               "defined": {
-                "name": "ballast::Target"
+                "name": "Target"
               }
             }
           }
@@ -262,7 +265,8 @@
           "writable": true
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": [
@@ -304,7 +308,8 @@
           "writable": true
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": [
@@ -349,7 +354,8 @@
           "writable": true
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -375,7 +381,7 @@
           "type": {
             "vec": {
               "defined": {
-                "name": "ballast::Quote"
+                "name": "Quote"
               }
             }
           }
@@ -385,7 +391,7 @@
           "type": {
             "vec": {
               "defined": {
-                "name": "ballast::Leg"
+                "name": "Leg"
               }
             }
           }
@@ -436,7 +442,8 @@
           "name": "mint_auth"
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": []
@@ -524,10 +531,12 @@
           "name": "mint_auth"
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
-          "name": "system_program"
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -542,7 +551,7 @@
   ],
   "accounts": [
     {
-      "name": "ballast::Basket",
+      "name": "Basket",
       "discriminator": [
         219,
         79,
@@ -555,7 +564,7 @@
       ]
     },
     {
-      "name": "ballast::FaucetClaim",
+      "name": "FaucetClaim",
       "discriminator": [
         88,
         39,
@@ -568,7 +577,7 @@
       ]
     },
     {
-      "name": "ballast::Proposal",
+      "name": "Proposal",
       "discriminator": [
         26,
         94,
@@ -583,7 +592,7 @@
   ],
   "types": [
     {
-      "name": "ballast::Basket",
+      "name": "Basket",
       "type": {
         "kind": "struct",
         "fields": [
@@ -612,7 +621,7 @@
             "type": {
               "vec": {
                 "defined": {
-                  "name": "ballast::Target"
+                  "name": "Target"
                 }
               }
             }
@@ -621,7 +630,7 @@
             "name": "limits",
             "type": {
               "defined": {
-                "name": "ballast::Limits"
+                "name": "Limits"
               }
             }
           },
@@ -649,7 +658,7 @@
       }
     },
     {
-      "name": "ballast::BasketCreated",
+      "name": "BasketCreated",
       "type": {
         "fields": [
           {
@@ -669,7 +678,7 @@
       }
     },
     {
-      "name": "ballast::FaucetClaim",
+      "name": "FaucetClaim",
       "type": {
         "kind": "struct",
         "fields": [
@@ -681,7 +690,7 @@
       }
     },
     {
-      "name": "ballast::Leg",
+      "name": "Leg",
       "type": {
         "kind": "struct",
         "fields": [
@@ -709,7 +718,7 @@
       }
     },
     {
-      "name": "ballast::Limits",
+      "name": "Limits",
       "type": {
         "kind": "struct",
         "fields": [
@@ -741,7 +750,7 @@
       }
     },
     {
-      "name": "ballast::LimitsUpdated",
+      "name": "LimitsUpdated",
       "type": {
         "fields": [
           {
@@ -752,7 +761,7 @@
             "name": "limits",
             "type": {
               "defined": {
-                "name": "ballast::Limits"
+                "name": "Limits"
               }
             }
           }
@@ -761,7 +770,7 @@
       }
     },
     {
-      "name": "ballast::PauseChanged",
+      "name": "PauseChanged",
       "type": {
         "fields": [
           {
@@ -777,7 +786,7 @@
       }
     },
     {
-      "name": "ballast::Proposal",
+      "name": "Proposal",
       "type": {
         "kind": "struct",
         "fields": [
@@ -815,7 +824,7 @@
             "type": {
               "vec": {
                 "defined": {
-                  "name": "ballast::Quote"
+                  "name": "Quote"
                 }
               }
             }
@@ -825,7 +834,7 @@
             "type": {
               "vec": {
                 "defined": {
-                  "name": "ballast::Leg"
+                  "name": "Leg"
                 }
               }
             }
@@ -858,7 +867,7 @@
       }
     },
     {
-      "name": "ballast::ProposalCreated",
+      "name": "ProposalCreated",
       "type": {
         "fields": [
           {
@@ -886,7 +895,7 @@
       }
     },
     {
-      "name": "ballast::ProposalRejected",
+      "name": "ProposalRejected",
       "type": {
         "fields": [
           {
@@ -906,7 +915,7 @@
       }
     },
     {
-      "name": "ballast::Quote",
+      "name": "Quote",
       "type": {
         "kind": "struct",
         "fields": [
@@ -929,7 +938,7 @@
       }
     },
     {
-      "name": "ballast::RebalanceExecuted",
+      "name": "RebalanceExecuted",
       "type": {
         "fields": [
           {
@@ -961,7 +970,7 @@
       }
     },
     {
-      "name": "ballast::Target",
+      "name": "Target",
       "type": {
         "kind": "struct",
         "fields": [
@@ -1071,7 +1080,7 @@
         8,
         7
       ],
-      "name": "ballast::BasketCreated"
+      "name": "BasketCreated"
     },
     {
       "discriminator": [
@@ -1084,7 +1093,7 @@
         118,
         137
       ],
-      "name": "ballast::LimitsUpdated"
+      "name": "LimitsUpdated"
     },
     {
       "discriminator": [
@@ -1097,7 +1106,7 @@
         178,
         218
       ],
-      "name": "ballast::PauseChanged"
+      "name": "PauseChanged"
     },
     {
       "discriminator": [
@@ -1110,7 +1119,7 @@
         51,
         206
       ],
-      "name": "ballast::ProposalCreated"
+      "name": "ProposalCreated"
     },
     {
       "discriminator": [
@@ -1123,7 +1132,7 @@
         122,
         248
       ],
-      "name": "ballast::RebalanceExecuted"
+      "name": "RebalanceExecuted"
     },
     {
       "discriminator": [
@@ -1136,7 +1145,7 @@
         24,
         208
       ],
-      "name": "ballast::ProposalRejected"
+      "name": "ProposalRejected"
     }
   ]
 }

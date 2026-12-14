@@ -374,7 +374,7 @@ function StatusBadge({ p }: { p: ProposalView }) {
 
 function BreakPanel({ busy, onBreak }: { busy: string | null; onBreak: (m: "oversized" | "stale" | "not_allowed") => void }) {
   const items = [
-    { mode: "oversized" as const, title: "Oversized trade", sub: "Agent tries to dump ~60% of NAV in one leg → E3" },
+    { mode: "oversized" as const, title: "Oversized trade", sub: "Agent tries to put 60% of NAV into one stock → E3" },
     { mode: "stale" as const, title: "Stale price", sub: "Agent claims its quote is 1 hour old → E1" },
     { mode: "not_allowed" as const, title: "Forbidden token", sub: "Agent tries to trade a token outside your basket → E2" },
   ];

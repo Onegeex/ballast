@@ -1,6 +1,6 @@
 import "server-only";
-import { AnchorProvider, BN, Wallet } from "@coral-xyz/anchor";
-import { Connection, Keypair, PublicKey, ComputeBudgetProgram } from "@solana/web3.js";
+import { AnchorProvider, BN, type Wallet } from "@coral-xyz/anchor";
+import { Connection, Keypair, PublicKey, ComputeBudgetProgram, Transaction, VersionedTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
 import { buildSnapshot, snapshotHash } from "./coingecko";
 import { toPriceE6, type AssetSnap, type EngineResult, type EngineLeg, UNIT, estimateSlippageBps, notionalUsd } from "./engine";
@@ -64,16 +64,16 @@ export async function propose(owner: PublicKey, mode: Mode): Promise<ProposeResu
     }
     note = "Agent proposal from the deterministic engine.";
   } else if (mode === "oversized") {
-    // Try to sell 60% of NAV of the largest position in one leg.
-    const biggest = [...plan.weights].sort((a, b) => b.valueUsd - a.valueUsd)[0];
-    const a = byMint.get(biggest.mint)!;
-    const usd = Math.min(biggest.valueUsd, plan.navUsd * 0.6);
+    // Try to put 60% of NAV into one stock in a single buy leg.
+    const target = [...plan.weights].sort((a, b) => b.targetBps - a.targetBps)[0];
+    const a = byMint.get(target.mint)!;
+    const usd = plan.navUsd * 0.6;
     const price = toPriceE6(a.priceUsd);
     const amount = BigInt(Math.floor((usd / a.priceUsd) * UNIT));
     const n = notionalUsd(amount, price);
     const s = estimateSlippageBps(n, a.liquidityUsd, a.vol72hPct);
-    legs = [{ symbol: a.symbol, mint: a.mint, side: "sell", amount, priceUsdE6: price, notionalUsd: n, estSlippageBps: s.total, slippageParts: { impactBps: s.impactBps, volBufferBps: s.volBufferBps, feeBps: s.feeBps } }];
-    note = `Simulated misbehaving agent: one sell of ${a.symbol} worth ${((n / plan.navUsd) * 100).toFixed(1)}% of NAV.`;
+    legs = [{ symbol: a.symbol, mint: a.mint, side: "buy", amount, priceUsdE6: price, notionalUsd: n, estSlippageBps: s.total, slippageParts: { impactBps: s.impactBps, volBufferBps: s.volBufferBps, feeBps: s.feeBps } }];
+    note = `Simulated misbehaving agent: one buy of ${a.symbol} worth ${((n / plan.navUsd) * 100).toFixed(1)}% of NAV.`;
   } else if (mode === "stale") {
     legs = plan.legs.length ? plan.legs : fallbackLeg(plan, byMint);
     snapshotTs = snap.ts - 3600;
@@ -85,7 +85,14 @@ export async function propose(owner: PublicKey, mode: Mode): Promise<ProposeResu
     note = "Simulated misbehaving agent: tries to trade a token that is not in your basket.";
   }
 
-  const prov = new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" });
+  // Minimal server wallet (Anchor's NodeWallet is not in the bundled build).
+  const sign = <T extends Transaction | VersionedTransaction>(tx: T): T => {
+    if (tx instanceof VersionedTransaction) tx.sign([kp]);
+    else tx.partialSign(kp);
+    return tx;
+  };
+  const wallet = { publicKey: kp.publicKey, payer: kp, signTransaction: async <T extends Transaction | VersionedTransaction>(tx: T) => sign(tx), signAllTransactions: async <T extends Transaction | VersionedTransaction>(txs: T[]) => txs.map(sign) } as unknown as Wallet;
+  const prov = new AnchorProvider(conn, wallet, { commitment: "confirmed" });
   const prog = program(prov);
   const basketAddr = basketPda(owner);
   const id = basket.proposalCount;
