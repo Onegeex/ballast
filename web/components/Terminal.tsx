@@ -350,14 +350,14 @@ function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, on
               ))}
             </div>
             <div className="num mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">NAV</div>{fmtUsd(p.navUsd, 0)}</div>
+              <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">NAV</div>{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "not computed"}</div>
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">turnover</div>{fmtPct(p.turnoverBps, 2)}</div>
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">quote age</div><span className={age > basket.limits.maxSnapshotAgeSecs ? "text-rose-300" : ""}>{age}s</span></div>
             </div>
             <div className="mt-3 space-y-1">
               {checks.map((c) => (
                 <div key={c.code} className="flex items-start gap-2 text-xs">
-                  {c.pass ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />}
+                  {c.pass === null ? <span className="mt-0.5 h-3.5 w-3.5 shrink-0 text-center text-slate-600">–</span> : c.pass ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />}
                   <span className="num w-6 text-slate-500">{c.code}</span>
                   <span className="w-24 text-slate-300">{c.name}</span>
                   <span className="text-slate-500">{c.detail}</span>
@@ -428,7 +428,7 @@ function LogTable({ proposals, basket }: { proposals: ProposalView[]; basket: Ba
                 <td className="num px-4 py-2 text-slate-400">{new Date(p.createdAt * 1000).toLocaleTimeString()}</td>
                 <td className="px-4 py-2"><StatusBadge p={p} />{p.status === "rejected" && <span className="ml-2 text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</td>
                 <td className="px-4 py-2 text-xs text-slate-300">{p.legs.map((l) => `${l.side === "sell" ? "−" : "+"}${l.symbol}`).join(" ")}</td>
-                <td className="num px-4 py-2 text-right text-slate-300">{fmtUsd(p.navUsd, 0)}</td>
+                <td className="num px-4 py-2 text-right text-slate-300">{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "–"}</td>
                 <td className="num px-4 py-2 text-right text-slate-400">{fmtPct(p.maxDriftBps)}</td>
                 <td className="px-4 py-2"><a className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-white" href={explorer(p.address, "address")} target="_blank" rel="noreferrer">explorer <ExternalLink className="h-3 w-3" /></a></td>
               </motion.tr>
