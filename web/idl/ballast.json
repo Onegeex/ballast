@@ -1,0 +1,1142 @@
+{
+  "address": "8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx",
+  "metadata": {
+    "name": "ballast",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Guardrailed tokenized-stock basket rebalancer"
+  },
+  "instructions": [
+    {
+      "name": "init_basket",
+      "docs": [
+        "Owner creates a basket with target weights, limits and the agent key."
+      ],
+      "discriminator": [
+        187,
+        239,
+        128,
+        81,
+        174,
+        70,
+        94,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "targets",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "ballast::Target"
+              }
+            }
+          }
+        },
+        {
+          "name": "limits",
+          "type": {
+            "defined": {
+              "name": "ballast::Limits"
+            }
+          }
+        },
+        {
+          "name": "agent",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "init_vault",
+      "docs": [
+        "Owner creates the basket-owned vault for one mint (a target or USDC)."
+      ],
+      "discriminator": [
+        77,
+        79,
+        85,
+        150,
+        33,
+        217,
+        52,
+        106
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "basket"
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_limits",
+      "discriminator": [
+        89,
+        37,
+        137,
+        60,
+        75,
+        70,
+        48,
+        194
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "limits",
+          "type": {
+            "defined": {
+              "name": "ballast::Limits"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "update_targets",
+      "discriminator": [
+        170,
+        123,
+        239,
+        96,
+        63,
+        77,
+        103,
+        185
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "targets",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "ballast::Target"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "set_paused",
+      "docs": [
+        "Kill switch. While paused, every proposal is rejected and nothing executes."
+      ],
+      "discriminator": [
+        91,
+        60,
+        125,
+        192,
+        176,
+        225,
+        166,
+        218
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "paused",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "set_agent",
+      "discriminator": [
+        154,
+        74,
+        121,
+        91,
+        137,
+        19,
+        101,
+        166
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        }
+      ],
+      "args": [
+        {
+          "name": "agent",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "deposit",
+      "discriminator": [
+        242,
+        35,
+        198,
+        137,
+        82,
+        225,
+        242,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket"
+        },
+        {
+          "name": "owner_ata",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdraw",
+      "docs": [
+        "Owner only. The agent has no path to this instruction."
+      ],
+      "discriminator": [
+        183,
+        18,
+        70,
+        156,
+        148,
+        109,
+        161,
+        34
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket"
+        },
+        {
+          "name": "owner_ata",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "propose_rebalance",
+      "docs": [
+        "Agent proposes a rebalance. This instruction succeeds whenever the",
+        "accounts are well formed: a limit breach is recorded as Rejected{code}",
+        "rather than failing the transaction, so rejections stay on-chain.",
+        "",
+        "remaining_accounts: the basket vault for each target, in target order,",
+        "then the USDC vault."
+      ],
+      "discriminator": [
+        11,
+        89,
+        222,
+        191,
+        238,
+        93,
+        94,
+        177
+      ],
+      "accounts": [
+        {
+          "name": "agent",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        },
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "id",
+          "type": "u64"
+        },
+        {
+          "name": "snapshot_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        },
+        {
+          "name": "snapshot_ts",
+          "type": "i64"
+        },
+        {
+          "name": "quotes",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "ballast::Quote"
+              }
+            }
+          }
+        },
+        {
+          "name": "legs",
+          "type": {
+            "vec": {
+              "defined": {
+                "name": "ballast::Leg"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "execute_rebalance",
+      "docs": [
+        "Owner approves and executes a pending proposal in one signature.",
+        "Sells settle first, then buys, against the mock venue at the attested",
+        "price with the recorded slippage applied against the basket.",
+        "",
+        "remaining_accounts: for each leg, in order: [leg mint (mut), basket vault for that mint (mut)]."
+      ],
+      "discriminator": [
+        36,
+        232,
+        110,
+        192,
+        96,
+        226,
+        100,
+        120
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket",
+          "writable": true
+        },
+        {
+          "name": "proposal",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint",
+          "writable": true
+        },
+        {
+          "name": "usdc_vault",
+          "writable": true
+        },
+        {
+          "name": "mint_auth"
+        },
+        {
+          "name": "token_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "expire_proposal",
+      "docs": [
+        "Anyone can expire a pending proposal after the TTL."
+      ],
+      "discriminator": [
+        21,
+        237,
+        43,
+        176,
+        1,
+        202,
+        146,
+        144
+      ],
+      "accounts": [
+        {
+          "name": "proposal",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "dismiss_proposal",
+      "docs": [
+        "Owner dismisses a pending proposal."
+      ],
+      "discriminator": [
+        83,
+        192,
+        255,
+        122,
+        55,
+        76,
+        203,
+        157
+      ],
+      "accounts": [
+        {
+          "name": "owner",
+          "signer": true
+        },
+        {
+          "name": "basket"
+        },
+        {
+          "name": "proposal",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "faucet",
+      "docs": [
+        "Devnet faucet for the mock mints, rate limited per wallet.",
+        "remaining_accounts: pairs of [mock mint (mut), user's token account for it (mut)]."
+      ],
+      "discriminator": [
+        0,
+        98,
+        59,
+        30,
+        144,
+        142,
+        113,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "claim",
+          "writable": true
+        },
+        {
+          "name": "mint_auth"
+        },
+        {
+          "name": "token_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "amounts",
+          "type": {
+            "vec": "u64"
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "ballast::Basket",
+      "discriminator": [
+        219,
+        79,
+        107,
+        135,
+        231,
+        243,
+        218,
+        248
+      ]
+    },
+    {
+      "name": "ballast::FaucetClaim",
+      "discriminator": [
+        88,
+        39,
+        189,
+        221,
+        15,
+        215,
+        24,
+        248
+      ]
+    },
+    {
+      "name": "ballast::Proposal",
+      "discriminator": [
+        26,
+        94,
+        189,
+        187,
+        116,
+        136,
+        53,
+        33
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "ballast::Basket",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "agent",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "targets",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "ballast::Target"
+                }
+              }
+            }
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": {
+                "name": "ballast::Limits"
+              }
+            }
+          },
+          {
+            "name": "turnover_today_bps",
+            "type": "u16"
+          },
+          {
+            "name": "day_index",
+            "type": "u32"
+          },
+          {
+            "name": "proposal_count",
+            "type": "u64"
+          },
+          {
+            "name": "executed_count",
+            "type": "u64"
+          },
+          {
+            "name": "rejected_count",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::BasketCreated",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "agent",
+            "type": "pubkey"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::FaucetClaim",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "last_claim",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::Leg",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "side",
+            "type": "u8"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "price_usd_e6",
+            "type": "u64"
+          },
+          {
+            "name": "est_slippage_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::Limits",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_trade_bps_of_nav",
+            "type": "u16"
+          },
+          {
+            "name": "max_slippage_bps",
+            "type": "u16"
+          },
+          {
+            "name": "drift_threshold_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_snapshot_age_secs",
+            "type": "u32"
+          },
+          {
+            "name": "daily_turnover_cap_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_premium_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::LimitsUpdated",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "limits",
+            "type": {
+              "defined": {
+                "name": "ballast::Limits"
+              }
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::PauseChanged",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::Proposal",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "snapshot_hash",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "snapshot_ts",
+            "type": "i64"
+          },
+          {
+            "name": "created_at",
+            "type": "i64"
+          },
+          {
+            "name": "executed_at",
+            "type": "i64"
+          },
+          {
+            "name": "quotes",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "ballast::Quote"
+                }
+              }
+            }
+          },
+          {
+            "name": "legs",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "ballast::Leg"
+                }
+              }
+            }
+          },
+          {
+            "name": "status",
+            "type": "u8"
+          },
+          {
+            "name": "reject_code",
+            "type": "u8"
+          },
+          {
+            "name": "nav_usd_e6",
+            "type": "u64"
+          },
+          {
+            "name": "turnover_bps",
+            "type": "u16"
+          },
+          {
+            "name": "max_drift_bps",
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::ProposalCreated",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "legs",
+            "type": "u8"
+          },
+          {
+            "name": "turnover_bps",
+            "type": "u16"
+          },
+          {
+            "name": "nav_usd_e6",
+            "type": "u64"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::ProposalRejected",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "code",
+            "type": "u8"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::Quote",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "price_usd_e6",
+            "type": "u64"
+          },
+          {
+            "name": "premium_bps",
+            "docs": [
+              "Premium of this token vs other issuers' tokens for the same stock, in bps (signed)."
+            ],
+            "type": "i32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ballast::RebalanceExecuted",
+      "type": {
+        "fields": [
+          {
+            "name": "basket",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u64"
+          },
+          {
+            "name": "legs",
+            "type": "u8"
+          },
+          {
+            "name": "usdc_in",
+            "type": "u64"
+          },
+          {
+            "name": "usdc_out",
+            "type": "u64"
+          },
+          {
+            "name": "turnover_bps",
+            "type": "u16"
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "ballast::Target",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "weight_bps",
+            "type": "u16"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "MathOverflow",
+      "msg": "Math overflow"
+    },
+    {
+      "code": 6001,
+      "name": "TooMany",
+      "msg": "Too many assets or legs"
+    },
+    {
+      "code": 6002,
+      "name": "BadTargets",
+      "msg": "Invalid targets"
+    },
+    {
+      "code": 6003,
+      "name": "BadLimits",
+      "msg": "Invalid limits"
+    },
+    {
+      "code": 6004,
+      "name": "BadVaults",
+      "msg": "Vault accounts do not match the basket"
+    },
+    {
+      "code": 6005,
+      "name": "MintNotInBasket",
+      "msg": "Mint is not in this basket"
+    },
+    {
+      "code": 6006,
+      "name": "NotAgent",
+      "msg": "Only the basket's agent can propose"
+    },
+    {
+      "code": 6007,
+      "name": "BadProposalId",
+      "msg": "Proposal id must equal the basket's proposal count"
+    },
+    {
+      "code": 6008,
+      "name": "NotPending",
+      "msg": "Proposal is not pending"
+    },
+    {
+      "code": 6009,
+      "name": "NotExpired",
+      "msg": "Proposal has not expired yet"
+    },
+    {
+      "code": 6010,
+      "name": "Paused",
+      "msg": "Basket is paused"
+    },
+    {
+      "code": 6011,
+      "name": "Stale",
+      "msg": "Snapshot is too old to execute"
+    },
+    {
+      "code": 6012,
+      "name": "TurnoverCap",
+      "msg": "Daily turnover cap reached"
+    },
+    {
+      "code": 6013,
+      "name": "ZeroAmount",
+      "msg": "Amount must be positive"
+    },
+    {
+      "code": 6014,
+      "name": "FaucetCooldown",
+      "msg": "Faucet cooldown: try again in a few minutes"
+    },
+    {
+      "code": 6015,
+      "name": "FaucetTooMuch",
+      "msg": "Faucet amount too large"
+    }
+  ],
+  "events": [
+    {
+      "discriminator": [
+        26,
+        146,
+        108,
+        155,
+        189,
+        85,
+        8,
+        7
+      ],
+      "name": "ballast::BasketCreated"
+    },
+    {
+      "discriminator": [
+        160,
+        131,
+        108,
+        76,
+        91,
+        80,
+        118,
+        137
+      ],
+      "name": "ballast::LimitsUpdated"
+    },
+    {
+      "discriminator": [
+        238,
+        188,
+        213,
+        78,
+        134,
+        209,
+        178,
+        218
+      ],
+      "name": "ballast::PauseChanged"
+    },
+    {
+      "discriminator": [
+        186,
+        8,
+        160,
+        108,
+        81,
+        13,
+        51,
+        206
+      ],
+      "name": "ballast::ProposalCreated"
+    },
+    {
+      "discriminator": [
+        194,
+        41,
+        129,
+        249,
+        215,
+        226,
+        122,
+        248
+      ],
+      "name": "ballast::RebalanceExecuted"
+    },
+    {
+      "discriminator": [
+        77,
+        15,
+        161,
+        38,
+        240,
+        201,
+        24,
+        208
+      ],
+      "name": "ballast::ProposalRejected"
+    }
+  ]
+}

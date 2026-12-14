@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif; --font-mono: "JetBrains Mono Variable", ui-monospace, monospace; }
+body { font-family: var(--font-sans); }
+html, body { background: #07090c; color: #e6edf3; }
+body {
+  background-image:
+    linear-gradient(rgba(120,140,170,0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120,140,170,0.045) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.num { font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+.panel { @apply rounded-xl border border-white/[0.07] bg-[#0c1016]/90 backdrop-blur; }
+.panel-h { @apply flex items-center justify-between px-4 py-3 border-b border-white/[0.06] text-[11px] uppercase tracking-[0.14em] text-slate-400; }
+.btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed; }
+.btn-primary { @apply btn bg-emerald-400 text-black hover:bg-emerald-300; }
+.btn-ghost { @apply btn border border-white/10 bg-white/[0.03] hover:bg-white/[0.07] text-slate-200; }
+.btn-danger { @apply btn border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20; }
+.skeleton { @apply animate-pulse rounded bg-white/[0.06]; }
+input[type=range] { accent-color: #34d399; }
+.wallet-adapter-button { height: 38px !important; font-size: 14px !important; border-radius: 10px !important; background: #10151d !important; border: 1px solid rgba(255,255,255,0.1) !important; font-family: inherit !important; }
+.wallet-adapter-button:hover { background: #18202b !important; }
