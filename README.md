@@ -1,10 +1,17 @@
 # Ballast: the AI rebalancer that can't break your rules
 
-**Live:** https://ballast-terminal-seven.vercel.app · **Video:** _link added at submission_ · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
+**Live:** https://ballast-terminal-seven.vercel.app · **Video:** [https://youtu.be/yJQnb_jHgTI](https://youtu.be/yJQnb_jHgTI) · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
 
 Long Tail Hackathon (CoinGecko API × Superteam) · Trading & Financial Markets track
 
 > An AI agent proposes rebalances for your tokenized-stock basket. A Solana program enforces your risk limits, so the agent physically cannot overtrade, chase bad prices or touch tokens you didn't allow. Every proposal, approved or rejected, is recorded on-chain.
+
+## Screenshots
+| Landing | Terminal (live demo basket, no wallet) |
+|---|---|
+| ![Landing](docs/landing.png) | ![Terminal](docs/terminal.png) |
+
+![Try to break it, on-chain log with transaction links, guardrails](docs/guardrails.png)
 
 ## Problem
 - Tokenized stocks (xStocks, Ondo) now trade 24/7 on Solana, and a basket of them drifts constantly.
@@ -38,7 +45,7 @@ Anchor program "ballast" (devnet)
 Web terminal reads accounts → basket, proposal checks, on-chain log, explorer links
 ```
 
-## CoinGecko endpoints used
+## How CoinGecko API is used
 | Endpoint | What Ballast uses it for |
 |---|---|
 | `GET /coins/markets?ids=…` | Live USD price for 6 xStocks **and** the Ondo token for the same stock, in one call |
@@ -50,7 +57,10 @@ Web terminal reads accounts → basket, proposal checks, on-chain log, explorer 
 
 Prices are cached 60s, pool/OHLCV data 10 min and token info 60 min to stay within the Demo plan's 30 calls/min. The snapshot `ts` is the time the prices were fetched, so the on-chain staleness check measures quote age. Every screen showing CoinGecko data carries **"Data by CoinGecko API"**.
 
-## On-chain guardrails
+## How Solana is used
+An Anchor program on devnet holds each basket, its vaults and the owner's limits. The agent can only call `propose_rebalance`; the program recomputes NAV and drift from the vault balances, runs every check, and writes the proposal on-chain as Pending or Rejected with a code. Only the owner can `execute_rebalance` (which re-checks quote age), `update_limits`, `set_paused` or `withdraw`. Program: [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet).
+
+### On-chain guardrails
 | Limit (owner-set, on-chain) | Default | Rejection |
 |---|---|---|
 | Kill switch | off | **E8 PAUSED** |
