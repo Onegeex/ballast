@@ -20,7 +20,7 @@ export function proposalChecks(p: ProposalView, b: BasketView): Check[] {
   const notAllowed = p.legs.filter((x) => !targetMints.has(x.mint)).map((x) => x.symbol);
   const all: Check[] = [
     { code: "E8", name: "Not paused", pass: true, detail: "kill switch off" },
-    { code: "E1", name: "Fresh quote", pass: age <= l.maxSnapshotAgeSecs && age >= -60, detail: `${age}s old at proposal (max ${l.maxSnapshotAgeSecs}s)` },
+    { code: "E1", name: "Fresh quote", pass: age <= l.maxSnapshotAgeSecs && age >= -60, detail: `${fmtAge(age)} old at proposal (max ${l.maxSnapshotAgeSecs}s)` },
     { code: "E2", name: "Allowed tokens", pass: notAllowed.length === 0, detail: notAllowed.length ? `${notAllowed.join(", ")} not in basket` : "all legs in your basket" },
     { code: "E3", name: "Trade size", pass: maxLeg <= l.maxTradeBpsOfNav, detail: `largest leg ${(maxLeg / 100).toFixed(2)}% of NAV (max ${(l.maxTradeBpsOfNav / 100).toFixed(2)}%)` },
     { code: "E4", name: "Slippage", pass: maxSlip <= l.maxSlippageBps, detail: `worst ${maxSlip} bps (max ${l.maxSlippageBps})` },
@@ -40,3 +40,7 @@ export function proposalChecks(p: ProposalView, b: BasketView): Check[] {
 export const fmtUsd = (n: number, d = 2) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: d, maximumFractionDigits: d });
 export const fmtPct = (bps: number, d = 1) => `${(bps / 100).toFixed(d)}%`;
 export const explorer = (sigOrAddr: string, kind: "tx" | "address" = "tx") => `https://explorer.solana.com/${kind}/${sigOrAddr}?cluster=devnet`;
+
+/** Quote age at proposal. The on-chain clock can trail wall-clock time by a few seconds, so very fresh quotes can read 0 or slightly negative. */
+export const fmtAge = (secs: number) => (secs <= 0 ? "<1s" : `${secs}s`);
+export const AGE_TIP = "Age of the CoinGecko quote when the agent made this proposal, measured with Solana's on-chain clock. That clock can trail real time by a few seconds, so a quote fetched just before the transaction shows as <1s.";

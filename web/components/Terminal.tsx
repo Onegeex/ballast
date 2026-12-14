@@ -10,7 +10,7 @@ import { AlertTriangle, Bot, Check, ExternalLink, Loader2, Pause, Play, ShieldAl
 import { fetchBasket, fetchProposals, type BasketView, type ProposalView, PROGRAM_ID, DEMO_OWNER } from "@/lib/chain";
 import { planFor } from "@/lib/plan";
 import { createDemoBasket, dismissProposal, executeProposal, setPaused, updateLimits } from "@/lib/actions";
-import { proposalChecks, fmtUsd, fmtPct, explorer } from "@/lib/checks";
+import { proposalChecks, fmtUsd, fmtPct, explorer, fmtAge, AGE_TIP } from "@/lib/checks";
 import { REJECT_CODES } from "@/lib/assets";
 import { PALETTE, Donut } from "./Donut";
 import Footer from "./Footer";
@@ -365,7 +365,7 @@ function ProposalPanel({ p, basket, now, busy, lastAgent, planPreview, onAsk, on
             <div className="num mt-3 grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">NAV</div>{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "not computed"}</div>
               <div className="rounded-lg bg-white/[0.03] py-2"><div className="text-slate-500">turnover</div>{fmtPct(p.turnoverBps, 2)}</div>
-              <div className="rounded-lg bg-white/[0.03] py-2" title="Age of the CoinGecko quote when the agent made this proposal"><div className="text-slate-500">quote age at proposal</div><span className={ageAtProposal > basket.limits.maxSnapshotAgeSecs ? "text-rose-300" : ""}>{ageAtProposal}s</span></div>
+              <div className="rounded-lg bg-white/[0.03] py-2" title={AGE_TIP}><div className="text-slate-500">quote age at proposal</div><span className={ageAtProposal > basket.limits.maxSnapshotAgeSecs ? "text-rose-300" : ""}>{fmtAge(ageAtProposal)}</span></div>
             </div>
             <div className="mt-3 space-y-1">
               {checks.map((c) => (
@@ -441,8 +441,8 @@ function LogTable({ proposals, basket, focusId, onFocus }: { proposals: Proposal
               <motion.tr key={p.address} onClick={() => onFocus(p.id)} className={`cursor-pointer hover:bg-white/[0.03] ${focusId === p.id ? "bg-white/[0.05]" : ""}`} initial={{ opacity: 0, backgroundColor: "rgba(52,211,153,0.12)" }} animate={{ opacity: 1, backgroundColor: "rgba(0,0,0,0)" }} transition={{ duration: 1.2 }}>
                 <td className="num px-4 py-2 text-slate-400">{p.id}</td>
                 <td className="num whitespace-nowrap px-4 py-2 text-slate-400">{new Date(p.createdAt * 1000).toLocaleTimeString()}</td>
-                <td className="whitespace-nowrap px-4 py-2"><StatusBadge p={p} />{p.status === "rejected" && <span className="ml-2 text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</td>
-                <td className="px-4 py-2 text-xs text-slate-300">{p.legs.map((l) => `${l.side === "sell" ? "−" : "+"}${l.symbol}`).join(" ")}</td>
+                <td className="whitespace-nowrap px-4 py-2"><span className="inline-flex items-baseline gap-2 whitespace-nowrap"><StatusBadge p={p} />{p.status === "rejected" && <span className="text-xs text-slate-500">{REJECT_CODES[p.rejectCode]?.label.split(":")[0]}</span>}</span></td>
+                <td className="min-w-[160px] px-4 py-2 text-xs text-slate-300">{p.legs.map((l) => `${l.side === "sell" ? "−" : "+"}${l.symbol}`).join(" ")}</td>
                 <td className="num px-4 py-2 text-right text-slate-300">{p.navUsd > 0 ? fmtUsd(p.navUsd, 0) : "–"}</td>
                 <td className="num px-4 py-2 text-right text-slate-400">{p.navUsd > 0 ? fmtPct(p.maxDriftBps) : "–"}</td>
                 <td className="px-4 py-2 text-xs" onClick={(e) => e.stopPropagation()}>
