@@ -23,6 +23,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CODES = { 1: "E1 STALE", 2: "E2 NOT_ALLOWED", 3: "E3 TRADE_TOO_BIG", 4: "E4 SLIPPAGE", 5: "E5 TURNOVER_CAP", 6: "E6 NO_DRIFT", 7: "E7 PREMIUM", 8: "E8 PAUSED", 9: "E9 INVALID" };
 
 const owner = Keypair.generate();
+// SHOWCASE=<path>: keep this basket unpaused and save its owner key, for the read-only demo link.
+const SHOWCASE = process.env.SHOWCASE;
+if (SHOWCASE) fs.writeFileSync(SHOWCASE, JSON.stringify(Array.from(owner.secretKey)));
 const prog = new Program(idl, new AnchorProvider(conn, new Wallet(owner), { commitment: "confirmed" }));
 const basket = pda(Buffer.from("basket"), owner.publicKey.toBuffer());
 const vault = (m) => pda(Buffer.from("vault"), basket.toBuffer(), m.toBuffer());
@@ -94,10 +97,12 @@ for (const [mode, want] of [["oversized", 3], ["stale", 1], ["not_allowed", 2]])
 }
 
 // 6. kill switch
+if (!SHOWCASE) {
 await send([await prog.methods.setPaused(true).accountsPartial({ owner: owner.publicKey, basket }).instruction()]);
 const pz = await agent("oversized");
 const qz = await proposal(pz.proposalId);
 check("kill switch rejects everything", qz.status === 1 && qz.rejectCode === 8, `got ${CODES[qz.rejectCode]}`);
+}
 
 b = await prog.account.basket.fetch(basket);
 console.log(`\nbasket: ${b.proposalCount} proposals, ${b.executedCount} executed, ${b.rejectedCount} rejected`);

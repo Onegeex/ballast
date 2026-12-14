@@ -38,6 +38,7 @@ export default function Home() {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/terminal" className="btn-primary px-5 py-3 text-base">Launch terminal</Link>
             <Link href="/terminal#break" className="btn-ghost px-5 py-3 text-base">Try to break it</Link>
+            <Link href="/terminal?view=6uRCvY2VQ97tjBDjAsUiYFuqhVinSLF618gyUbKtPcky" className="btn-ghost px-5 py-3 text-base">View a live demo basket</Link>
           </div>
           <p className="mt-4 text-xs text-slate-500">Devnet execution · live mainnet prices · free demo funds in one click</p>
         </div>

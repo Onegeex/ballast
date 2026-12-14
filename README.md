@@ -1,6 +1,6 @@
 # Ballast: the AI rebalancer that can't break your rules
 
-**Live:** https://ballast-terminal.vercel.app · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
+**Live:** https://ballast-terminal-seven.vercel.app · **Program (devnet):** [`8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx`](https://explorer.solana.com/address/8EUeNnyfn9x96bmBNpyVeHxNWpTAESiXDgZu6devtHfx?cluster=devnet)
 
 Long Tail Hackathon (CoinGecko API × Superteam) · Trading & Financial Markets track
 
@@ -76,7 +76,10 @@ estSlippage = impact + volBuffer + fee      (no liquidity → 9999 bps → never
 ```
 
 ## Try it as a judge
-1. Open https://ballast-terminal.vercel.app → **Launch terminal**
+**No wallet?** Open the [live demo basket](https://ballast-terminal-seven.vercel.app/terminal?view=6uRCvY2VQ97tjBDjAsUiYFuqhVinSLF618gyUbKtPcky) (read-only): a real devnet basket with one executed rebalance and three attacks rejected on-chain.
+
+With a wallet:
+1. Open https://ballast-terminal-seven.vercel.app → **Launch terminal**
 2. Set Phantom (or Solflare) to **Devnet** and connect
 3. Get a little devnet SOL from [faucet.solana.com](https://faucet.solana.com) for fees
 4. Click **Get demo funds & create basket** (one approval: mints mock xStocks + mock USDC to you, creates your basket, deposits). The basket starts lopsided on purpose.

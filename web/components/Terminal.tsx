@@ -43,6 +43,16 @@ export default function Terminal() {
   const [selected, setSelected] = useState("NVDAx");
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [lastAgent, setLastAgent] = useState<{ note: string; mode: string } | null>(null);
+  const [viewKey, setViewKey] = useState<PublicKey | null>(null);
+  useEffect(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get("view");
+      if (v) setViewKey(new PublicKey(v));
+    } catch { /* ignore bad keys */ }
+  }, []);
+  const ownerKey = wallet?.publicKey ?? viewKey;
+  const readOnly = !wallet && !!viewKey;
+  const lock = busy ?? (readOnly ? "read-only" : null);
 
   useEffect(() => { const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { fetch("/api/agent/info").then((r) => r.json()).then((j) => setAgent(j.agent ?? null)).catch(() => {}); }, []);
@@ -58,12 +68,12 @@ export default function Terminal() {
   useEffect(() => { loadSnap(); const t = setInterval(loadSnap, 60_000); return () => clearInterval(t); }, [loadSnap]);
 
   const loadChain = useCallback(async () => {
-    if (!wallet) { setBasket(undefined); setProposals([]); return; }
+    if (!ownerKey) { setBasket(undefined); setProposals([]); return; }
     try {
-      const [b, ps] = await Promise.all([fetchBasket(wallet.publicKey, connection), fetchProposals(wallet.publicKey, 25, connection)]);
+      const [b, ps] = await Promise.all([fetchBasket(ownerKey, connection), fetchProposals(ownerKey, 25, connection)]);
       setBasket(b); setProposals(ps);
     } catch (e) { console.error(e); }
-  }, [wallet, connection]);
+  }, [ownerKey?.toBase58(), connection]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadChain(); const t = setInterval(loadChain, 10_000); return () => clearInterval(t); }, [loadChain]);
 
   const plan = useMemo(() => (basket && snap ? planFor(basket, snap) : null), [basket, snap]);
@@ -120,17 +130,25 @@ export default function Terminal() {
       </AnimatePresence>
       {snapErr && <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-200"><AlertTriangle className="h-4 w-4" /> Market data unavailable ({snapErr}). The agent will not propose without a snapshot.</div>}
 
-      {!connected || !wallet ? (
+      {readOnly && basket && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-4 py-2.5 text-sm text-sky-200">
+          <span>Read-only view of a live devnet basket (owner <span className="num">{short(viewKey!.toBase58())}</span>). Connect a wallet to create your own and try every button.</span>
+          <WalletMultiButton />
+        </div>
+      )}
+      {!readOnly && (!connected || !wallet) ? (
         <Onboard title="Connect a devnet wallet" body="Connect Phantom or Solflare set to Devnet. You need a little devnet SOL for fees: get it free at faucet.solana.com." action={<WalletMultiButton />} snap={snap} />
       ) : basket === undefined ? (
         <div className="grid gap-4 md:grid-cols-3"><div className="skeleton h-80" /><div className="skeleton h-80" /><div className="skeleton h-80" /></div>
+      ) : basket === null && readOnly ? (
+        <Onboard title="No basket here" body="That wallet has no Ballast basket yet. Connect your own wallet to create one." action={<WalletMultiButton />} snap={snap} />
       ) : basket === null ? (
         <Onboard
           title="Create your demo basket"
           body="One wallet approval: we mint mock xStocks and mock USDC to your wallet (deliberately lopsided, heavy in NVDAx), create your basket on-chain with equal 15% targets and 10% cash, and deposit everything. The Ballast agent is set as your basket's proposer. It can propose, never withdraw."
           snap={snap}
           action={
-            <button className="btn-primary px-5 py-3" disabled={!!busy || !agent} onClick={() => run("Creating basket", () => createDemoBasket(connection, wallet, new PublicKey(agent!), (s) => setBusy(s)), () => ({ kind: "ok", text: "Basket created and funded. Now ask the agent for a proposal." }))}>
+            <button className="btn-primary px-5 py-3" disabled={!!busy || !agent || !wallet} onClick={() => wallet && run("Creating basket", () => createDemoBasket(connection, wallet, new PublicKey(agent!), (s) => setBusy(s)), () => ({ kind: "ok", text: "Basket created and funded. Now ask the agent for a proposal." }))}>
               {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {busy}</> : <><Sparkles className="h-4 w-4" /> Get demo funds & create basket</>}
             </button>
           }
@@ -144,20 +162,20 @@ export default function Terminal() {
             </div>
             <div className="flex flex-col gap-4">
               <ProposalPanel
-                p={pending ?? latest} basket={basket} now={now} busy={busy} lastAgent={lastAgent}
+                p={pending ?? latest} basket={basket} now={now} busy={lock} lastAgent={lastAgent}
                 planPreview={plan}
                 onAsk={() => askAgent("normal")}
-                onExecute={(p) => run("Executing", () => executeProposal(connection, wallet, p), (sig) => ({ kind: "ok", text: "Rebalance executed on devnet.", href: explorer(sig) }))}
-                onDismiss={(p) => run("Dismissing", () => dismissProposal(connection, wallet, p))}
+                onExecute={(p) => wallet && run("Executing", () => executeProposal(connection, wallet, p), (sig) => ({ kind: "ok", text: "Rebalance executed on devnet.", href: explorer(sig) }))}
+                onDismiss={(p) => wallet && run("Dismissing", () => dismissProposal(connection, wallet, p))}
               />
-              <BreakPanel busy={busy} onBreak={askAgent} />
+              <BreakPanel busy={lock} onBreak={askAgent} />
             </div>
           </div>
           <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_400px]">
             <LogTable proposals={proposals} basket={basket} />
-            <LimitsPanel basket={basket} busy={busy}
-              onSave={(l) => run("Saving limits", () => updateLimits(connection, wallet, l), (sig) => ({ kind: "ok", text: "Limits saved on-chain.", href: explorer(sig) }))}
-              onPause={(v) => run(v ? "Pausing" : "Resuming", () => setPaused(connection, wallet, v), (sig) => ({ kind: "ok", text: v ? "Kill switch ON: every proposal will be rejected." : "Resumed.", href: explorer(sig) }))}
+            <LimitsPanel basket={basket} busy={lock}
+              onSave={(l) => wallet && run("Saving limits", () => updateLimits(connection, wallet, l), (sig) => ({ kind: "ok", text: "Limits saved on-chain.", href: explorer(sig) }))}
+              onPause={(v) => wallet && run(v ? "Pausing" : "Resuming", () => setPaused(connection, wallet, v), (sig) => ({ kind: "ok", text: v ? "Kill switch ON: every proposal will be rejected." : "Resumed.", href: explorer(sig) }))}
             />
           </div>
           <div className="mt-3 text-xs text-slate-500">
