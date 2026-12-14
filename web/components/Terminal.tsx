@@ -500,8 +500,18 @@ function useTxSignatures(owner: string, proposals: ProposalView[]) {
   const statuses = proposals.map((p) => p.status).join(",");
   useEffect(() => {
     let off = false;
-    fetch(`/api/txlinks?owner=${owner}`).then((r) => r.json()).then((j) => { if (!off && j.links) setSigs(j.links); }).catch(() => {});
-    return () => { off = true; };
+    let timer: ReturnType<typeof setTimeout>;
+    const load = async () => {
+      let ok = false;
+      try {
+        const r = await fetch(`/api/txlinks?owner=${owner}`);
+        const j = await r.json();
+        if (!off && r.ok && j.links) { setSigs(j.links); ok = true; }
+      } catch { /* retry below */ }
+      if (!off) timer = setTimeout(load, ok ? 30_000 : 5_000); // retry fast after a failure, then refresh
+    };
+    load();
+    return () => { off = true; clearTimeout(timer); };
   }, [owner, count, statuses]);
   return sigs;
 }
